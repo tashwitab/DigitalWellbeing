@@ -6,6 +6,7 @@ from sklearn.linear_model import LogisticRegression
 import time
 import altair as alt
 import random
+from datetime import date
 
 # --- App Configuration ---
 st.set_page_config(
@@ -35,6 +36,11 @@ def initialize_session_state():
         st.session_state.messages = []
 
 initialize_session_state()
+
+# --- Shared State for Positivity Board ---
+@st.cache_resource
+def get_positivity_board():
+    return ["Remember, it's okay to not be okay. You are not alone.", "One small positive thought in the morning can change your whole day.", "Progress, not perfection. Keep going!"]
 
 # --- 1. Data Loading & Model Training ---
 @st.cache_data
@@ -81,17 +87,16 @@ def train_model(model_df, feature_cols):
 def get_ai_recommendations(stress_level, stress_score, user_inputs):
     """Provides categorized, score-based advice."""
     recommendations_db = {
-        "Academic": ["Use the Pomodoro Technique...", "Prioritize tasks with an Eisenhower Matrix...", "Break large assignments into smaller sub-tasks..."],
-        "Emotional": ["Practice mindfulness for 5-10 minutes daily...", "Try the 4-7-8 breathing technique...", "Journal your thoughts to gain clarity..."],
-        "Physical": ["Aim for 7-9 hours of quality sleep...", "Engage in 20-30 minutes of light physical activity...", "Stay hydrated and eat balanced meals..."],
-        "High_Stress_Intensive": ["Consider speaking with a university counselor. They are a valuable resource.", "Dedicate a 1-hour block this weekend to plan the upcoming week. Structure can reduce anxiety.", "Delegate one non-essential task to free up mental space."],
-        "Low_Stress_Proactive": ["Plan a social activity with friends this week.", "Spend 15 minutes learning a new skill or hobby.", "Reflect on one thing that went well today before you go to sleep."]
+        "Academic": ["Use the Pomodoro Technique: 25 minutes of focused work, then a 5-minute break.", "Prioritize tasks with an Eisenhower Matrix (Urgent/Important).", "Break large assignments into smaller, manageable sub-tasks."],
+        "Emotional": ["Practice mindfulness for 5-10 minutes daily. Apps like Calm can help.", "Try the 4-7-8 breathing technique to calm your nervous system.", "Journal your thoughts to gain clarity and emotional release."],
+        "Physical": ["Aim for 7-9 hours of quality sleep. A consistent routine is key.", "Engage in 20-30 minutes of light physical activity, like a brisk walk.", "Stay hydrated and eat balanced meals to stabilize your energy levels."],
+        "High_Stress_Intensive": ["Consider speaking with a university counselor. They are a valuable and confidential resource.", "Dedicate a 1-hour block this weekend to plan the upcoming week. Structure can significantly reduce anxiety.", "Is there one non-essential task you can delegate or postpone to free up mental space?"],
+        "Low_Stress_Proactive": ["Plan a social activity with friends this week to recharge.", "Spend 15 minutes learning a new skill or hobby you enjoy.", "Before bed, reflect on one thing that went well today to cultivate gratitude."]
     }
     
     solutions = []
     if stress_level == 1:
         solutions.append("🛑 **High Stress Detected!** Here are some targeted recommendations.")
-        # Differentiate recommendations based on the severity of the stress score
         if stress_score > 3.0: # Very High Stress
              solutions.append(f"Your stress score is **{stress_score:.2f}**, which is quite high. Let's focus on immediate relief strategies.")
              solutions.extend(np.random.choice(recommendations_db["High_Stress_Intensive"], 2, replace=False))
@@ -107,37 +112,72 @@ def get_ai_recommendations(stress_level, stress_score, user_inputs):
     
     return solutions
 
-# --- 3. Wellness Chatbot Logic ---
+# --- 3. Wellness Chatbot Logic (Vastly Expanded) ---
 chatbot_responses = {
-    "greetings": ["Hello there! How can I support you today?", "Hi! I'm here to help. What's on your mind?"],
-    "fallback": ["I'm here to listen. Could you tell me more?", "Thanks for sharing. What else is on your mind?", "I'm not sure I understand, but I'm here to support you."],
+    "greetings": ["Hello! How can I help you manage your stress today?", "Hi there. I'm here to offer some support. What's on your mind?", "Welcome. Feel free to share what you're going through."],
+    "fallback": ["I hear you. Could you tell me a little more about what's happening?", "Thank you for sharing that with me. What aspect of that is bothering you the most?", "I'm not an expert, but I'm here to listen and offer some simple strategies."],
     "advice_categories": {
-        "academic": {
-            "keywords": ["academic", "study", "exam", "assignment", "grades", "procrastination"],
+        "positive_affirmation": {
+            "keywords": ["happy", "great", "good", "awesome", "excited", "proud", "relieved", "fantastic", "wonderful", "amazing", "success", "succeeded", "achieved"],
             "tips": [
-                "For **academic stress**, try breaking down your work into smaller, 25-minute chunks using the Pomodoro Technique.",
-                "Feeling overwhelmed by **assignments**? Try prioritizing them using an Urgent/Important matrix. Focus on what's due soonest and most critical.",
-                "**Procrastination** is often a sign of feeling overwhelmed. Start with just one small task for 5 minutes to build momentum."
+                "That's wonderful to hear! What's making you feel so happy today?",
+                "That's fantastic news! It's important to celebrate these moments. Keep that positive energy going!",
+                "I'm so glad things are going well for you. Remember this feeling and what contributed to it.",
+                "That's awesome! What's one thing you did that led to this success?",
+                "It sounds like you're having a great day. Cherish it!"
+            ]
+        },
+        "academic": {
+            "keywords": ["academic", "study", "exam", "assignment", "grades", "procrastination", "deadline", "presentation", "failing", "focus", "overload", "coursework", "thesis", "research"],
+            "tips": [
+                "For **academic stress**, the Pomodoro Technique can be a game-changer: 25 minutes of focused work, followed by a 5-minute break. It makes large tasks feel less daunting.",
+                "Feeling overwhelmed by **assignments**? Try the 'Urgent-Important Matrix' to prioritize. Focus on what is both urgent and important first.",
+                "When facing a tough **exam**, consistent, short study sessions are more effective than cramming. Review your notes for 20-30 minutes each day.",
+                "**Procrastination** often stems from anxiety about the task. Try the '5-Minute Rule': just start the task for five minutes. Often, that's enough to build momentum.",
+                "Struggling to **focus**? Make sure your study environment is clean and free of distractions. Put your phone in another room.",
+                "If you're worried about your **grades**, consider speaking to your professor or a TA during office hours. They can offer specific advice for the course.",
+                "For a big **presentation**, practice in front of a mirror or record yourself. It helps build confidence and identify areas for improvement.",
+                "A large **thesis** or **research** paper should be broken down into milestones: e.g., literature review, data collection, writing. Tackle one piece at a time."
             ]
         },
         "emotional": {
-            "keywords": ["sad", "anxious", "stressed", "overwhelmed", "worried", "feeling down"],
+            "keywords": ["sad", "anxious", "stressed", "overwhelmed", "worried", "feeling down", "lonely", "burnt out", "frustrated", "hopeless", "insecure", "mood", "pressure"],
             "tips": [
-                "For **emotional stress**, a simple 4-7-8 breathing exercise can be very calming. Inhale for 4 seconds, hold for 7, and exhale for 8.",
-                "It's okay to feel that way. Writing your thoughts down in a journal can help you process them when you're **feeling down**.",
-                "When you're feeling **anxious**, try the 5-4-3-2-1 grounding technique. Name 5 things you can see, 4 you can touch, 3 you can hear, 2 you can smell, and 1 you can taste."
+                "For **emotional stress**, the 4-7-8 breathing exercise is a powerful and quick way to calm your nervous system. Inhale for 4s, hold for 7s, exhale for 8s.",
+                "When you're **feeling anxious**, try the 5-4-3-2-1 grounding technique. Identify: 5 things you see, 4 things you can feel, 3 things you hear, 2 things you smell, and 1 thing you can taste.",
+                "Feeling **burnt out**? It's crucial to schedule actual downtime where you're not thinking about work. It's not lazy, it's necessary for recovery.",
+                "If you're feeling **lonely**, remember that connection is a basic human need. Could you text or call one friend or family member today?",
+                "Journaling can be very effective for processing difficult emotions. Write down whatever comes to mind without judgment when you're **feeling down**.",
+                "When you feel **frustrated**, take a step back. A short walk, even just for 5 minutes, can help you return to the problem with a clearer mind.",
+                "Practice self-compassion. It's okay to not be okay. Treat yourself with the same kindness you would offer a good friend who is struggling.",
+                "When you feel **pressure** building, ask yourself: 'What is one small thing I can control right now?' Focusing on that can make a big difference."
             ]
         },
         "physical": {
-            "keywords": ["tired", "sleep", "exhausted", "eat", "energy"],
+            "keywords": ["tired", "sleep", "exhausted", "eat", "energy", "headache", "tension", "appetite", "exercise"],
             "tips": [
-                "For **physical stress**, make sure you're getting 7-9 hours of **sleep**. A consistent sleep schedule is key.",
-                "Feeling **tired**? A short, 15-minute walk outside can do wonders for your energy levels.",
-                "Don't forget to hydrate! Drinking enough water is crucial for both physical and mental **energy**."
+                "For **physical stress**, prioritize **sleep**. Aim for 7-9 hours and try to go to bed and wake up around the same time, even on weekends.",
+                "Feeling **exhausted**? A 15-20 minute power nap can significantly boost your alertness and mood without causing grogginess.",
+                "Notice any muscle **tension** in your neck or shoulders? Try progressive muscle relaxation. Tense a muscle group for 5 seconds, then release for 30 seconds. Work your way through your body.",
+                "Don't skip meals, even when busy. Your brain needs fuel. A balanced meal with protein, carbs, and healthy fats can stabilize your mood and **energy**.",
+                "A common cause of **headaches** and fatigue is dehydration. Are you drinking enough water throughout the day?",
+                "Regular physical activity is a powerful stress reliever. Even a brisk 20-minute walk can release endorphins and improve your mood.",
+                "If you're struggling to find time for **exercise**, even 10-15 minute bursts of activity can have significant benefits for stress reduction."
+            ]
+        },
+        "social": {
+            "keywords": ["friends", "family", "relationship", "roommate", "lonely", "argument", "social", "communication"],
+            "tips": [
+                "For **social stress**, clear communication is key. If you're having an issue with a **friend** or **roommate**, try to express your feelings using 'I' statements, like 'I feel [emotion] when [action] happens'.",
+                "Feeling **lonely**? Joining a club or group based on your hobbies is a great way to meet like-minded people.",
+                "It's important to set healthy boundaries in any **relationship**. It's okay to say no to plans if you need time for yourself.",
+                "If you had an **argument**, it can be helpful to take some time to cool off before trying to resolve it. A clear head leads to better conversations.",
+                "Good **communication** is the foundation of healthy relationships. If there's been a misunderstanding, seeking to understand the other person's perspective before sharing your own can be very helpful."
             ]
         }
     }
 }
+
 
 def get_chatbot_response(prompt):
     """Provides a more intelligent, category-based response for the chatbot."""
@@ -161,6 +201,7 @@ def convert_df_to_csv(df):
 # --- Main Application Logic ---
 full_df, model_df, feature_cols, cgpa_mapping = load_and_preprocess_data("Stress.csv")
 model = train_model(model_df, feature_cols)
+positivity_board_messages = get_positivity_board()
 
 # --- CONTROL FLOW RESTRUCTURE: Use if/else for authentication ---
 if not st.session_state.authentication_status:
@@ -179,7 +220,8 @@ if not st.session_state.authentication_status:
             st.session_state.username = username_input
             if username_input not in st.session_state.user_data:
                 st.session_state.user_data[username_input] = {
-                    'history': [], 'analysis_count': 0, 'high_stress_streak': 0, 'low_stress_streak': 0, 'badges': set()
+                    'history': [], 'analysis_count': 0, 'high_stress_streak': 0, 'low_stress_streak': 0, 
+                    'badges': set(), 'goals': {}
                 }
             st.rerun()
         else:
@@ -196,7 +238,23 @@ else:
         # Sidebar content remains the same...
         st.header("📝 Your Daily Check-in")
         gender = st.selectbox("Gender", ('Female', 'Male'))
-        cgpa_input = st.selectbox("Current CGPA Range", list(cgpa_mapping.keys()))
+        
+        # --- NEW: GPA on 10-point scale ---
+        gpa_10_scale = st.slider("Your current GPA (out of 10)", min_value=0.0, max_value=10.0, value=7.5, step=0.1)
+        
+        # Convert 10-point GPA to 4-point scale for the model
+        gpa_4_scale = (gpa_10_scale / 10.0) * 4.0
+        
+        # Map the 4-point GPA to the discrete categories the model was trained on
+        cgpa_encoded_input = 0 # Default to the lowest category ('Below 2.50')
+        if gpa_4_scale >= 3.80:
+            cgpa_encoded_input = 4 # '3.80 - 4.00'
+        elif gpa_4_scale >= 3.40:
+            cgpa_encoded_input = 3 # '3.40 - 3.79'
+        elif gpa_4_scale >= 3.00:
+            cgpa_encoded_input = 2 # '3.00 - 3.39'
+        elif gpa_4_scale >= 2.50:
+            cgpa_encoded_input = 1 # '2.50 - 2.99'
         
         st.subheader("Answer based on the last week:")
         q_inputs = {}
@@ -221,7 +279,11 @@ else:
                 for col in positive_qs:
                     processed_inputs[col] = 5 - processed_inputs[col]
                 
-                input_data_for_model = {**{'Gender_Encoded': 1 if gender == 'Female' else 0, 'CGPA_Encoded': cgpa_mapping.get(cgpa_input, 0)}, **processed_inputs}
+                input_data_for_model = {
+                    'Gender_Encoded': 1 if gender == 'Female' else 0, 
+                    'CGPA_Encoded': cgpa_encoded_input, 
+                    **processed_inputs
+                }
                 
                 input_df = pd.DataFrame([input_data_for_model], columns=feature_cols)
                 prediction = model.predict(input_df)[0]
@@ -261,7 +323,8 @@ else:
 
     # --- TABS FOR MAIN CONTENT ---
     st.title("🧠 Student Well-being Platform")
-    tab1, tab2, tab3, tab4 = st.tabs(["Current Analysis", "Personal History", "Wellness Chatbot", "Campus Dashboard"])
+    tab_titles = ["Current Analysis", "My Goals & Progress", "Personal History", "Wellness Chatbot", "Positivity Board", "Campus Dashboard"]
+    tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs(tab_titles)
 
     with tab1:
         st.header("🔬 Your Latest Digital Twin Analysis")
@@ -275,26 +338,74 @@ else:
             
             st.subheader("💡 AI-Based Recommendations")
             recommendations = get_ai_recommendations(latest_entry['prediction'], latest_entry['stress_score'], latest_entry['inputs'])
-            for rec in recommendations:
-                st.markdown(f"- {rec}")
+            
+            for i, rec in enumerate(recommendations):
+                col1, col2 = st.columns([4, 1])
+                col1.markdown(f"- {rec}")
+                if col2.button("Set as Goal", key=f"goal_{i}"):
+                    if rec not in user_info['goals']:
+                        user_info['goals'][rec] = []
+                        user_info['badges'].add("Goal Setter 🎯")
+                        if len(user_info['goals']) >= 3:
+                            user_info['badges'].add("Goal Master 🏆")
+                        st.toast(f"Goal set: {rec}")
+                    else:
+                        st.toast("This goal is already active!")
             
             st.markdown("---")
             if st.session_state.feedback is None:
                 st.write("**Was this recommendation helpful?**")
                 fb_col1, fb_col2, _ = st.columns([1,1,5])
                 if fb_col1.button("Yes 👍"):
-                    st.session_state.feedback = "Positive"
-                    user_info['badges'].add("Growth Mindset 🌱")
-                    st.rerun()
+                    st.session_state.feedback = "Positive"; user_info['badges'].add("Growth Mindset 🌱"); st.rerun()
                 if fb_col2.button("No 👎"):
-                    st.session_state.feedback = "Negative"
-                    user_info['badges'].add("Growth Mindset 🌱")
-                    st.rerun()
+                    st.session_state.feedback = "Negative"; user_info['badges'].add("Growth Mindset 🌱"); st.rerun()
             else:
                 st.success("Thank you for your feedback!")
 
     with tab2:
-        # Personal History Tab remains the same
+        st.header("🎯 My Goals & Progress")
+        
+        st.subheader("Add a New Custom Goal")
+        custom_goal_input = st.text_input("Enter your own goal (e.g., 'Go for a walk every day')", key="custom_goal")
+        if st.button("Add Custom Goal"):
+            if custom_goal_input and custom_goal_input not in user_info['goals']:
+                user_info['goals'][custom_goal_input] = []
+                user_info['badges'].add("Goal Setter 🎯")
+                if len(user_info['goals']) >= 3:
+                    user_info['badges'].add("Goal Master 🏆")
+                st.toast("Custom goal added!")
+                st.rerun()
+            elif not custom_goal_input:
+                st.warning("Please enter a goal.")
+            else:
+                st.warning("This goal is already active.")
+
+        st.markdown("---")
+        
+        if not user_info['goals']:
+            st.info("You haven't set any goals yet. Add a custom goal above or set one from the 'Current Analysis' tab!")
+        else:
+            st.subheader("Your Active Goals")
+            today = date.today()
+            for goal, completed_dates in user_info['goals'].items():
+                st.markdown(f"**Goal:** {goal}")
+                today_completed = today in completed_dates
+                
+                col1, col2, col3 = st.columns([2, 2, 3])
+                if col1.button("I did this today!", key=f"complete_{goal}", disabled=today_completed):
+                    user_info['goals'][goal].append(today)
+                    st.rerun()
+
+                progress_count = len(completed_dates)
+                col2.metric("Days Completed", progress_count)
+                
+                # Simple progress display for the last 7 days
+                progress_str = " ".join(["✅" if d in completed_dates else "⬜️" for d in pd.date_range(end=today, periods=7).date])
+                col3.markdown(f"**Last 7 Days:**\n{progress_str}")
+                st.markdown("---")
+                
+    with tab3:
         st.header("📈 Your Personal History & Trends")
         if len(user_info['history']) < 2:
             st.info("You need at least two entries to see your trends.")
@@ -307,12 +418,9 @@ else:
             st.subheader("Future Trend Simulation")
             history_df['time_numeric'] = (history_df['timestamp'] - history_df['timestamp'].min()).dt.total_seconds()
             slope = np.polyfit(history_df['time_numeric'], history_df['stress_score'], 1)[0]
-            if slope > 1e-5:
-                st.error("**Early Warning Alert:** Your stress score trend is increasing.")
-            elif slope < -1e-5:
-                st.success("**Positive Trend:** Your stress score is trending downwards.")
-            else:
-                st.info("**Stable Trend:** Your stress level appears to be stable.")
+            if slope > 1e-5: st.error("**Early Warning Alert:** Your stress score trend is increasing.")
+            elif slope < -1e-5: st.success("**Positive Trend:** Your stress score is trending downwards.")
+            else: st.info("**Stable Trend:** Your stress level appears to be stable.")
                 
             st.subheader("Anonymized Peer Comparison")
             if model_df is not None:
@@ -322,30 +430,44 @@ else:
                 comp_chart = alt.Chart(comp_df).mark_bar(cornerRadius=5).encode(x='Category', y='Score', color='Category').properties(title="Your Stress Score vs. Campus Average")
                 st.altair_chart(comp_chart, use_container_width=True)
     
-    with tab3:
+    with tab4:
         st.header("💬 AI Wellness Chatbot")
-        
-        # Display chat messages from history
         for message in st.session_state.messages:
             with st.chat_message(message["role"]):
                 st.markdown(message["content"])
-
-        # Chat input
-        if prompt := st.chat_input("How are you feeling today? (e.g., 'feeling anxious', 'need study tips')"):
-            user_info['badges'].add("Mindful Moment 🧘")
-            st.session_state.messages.append({"role": "user", "content": prompt})
-            with st.chat_message("user"):
-                st.markdown(prompt)
-
-            # Get response from the new chatbot logic
+        if prompt := st.chat_input("How are you feeling today?"):
+            user_info['badges'].add("Mindful Moment 🧘"); st.session_state.messages.append({"role": "user", "content": prompt})
+            with st.chat_message("user"): st.markdown(prompt)
             with st.chat_message("assistant"):
-                response = get_chatbot_response(prompt)
-                st.markdown(response)
+                response = get_chatbot_response(prompt); st.markdown(response)
             st.session_state.messages.append({"role": "assistant", "content": response})
 
+    with tab5:
+        st.header("🙌 Anonymous Positivity Board")
+        st.info("Share a positive message or a coping strategy that worked for you. Your message will be shared anonymously with the community.")
+        
+        new_message = st.text_area("Share your message:", key="positivity_input")
+        if st.button("Share Anonymously"):
+            if new_message:
+                positivity_board_messages.append(new_message)
+                user_info['badges'].add("Community Contributor 💬")
+                st.success("Thank you for sharing!")
+                st.rerun() # To clear the text area and refresh
+            else:
+                st.warning("Please write a message before sharing.")
+        
+        st.markdown("---")
+        st.subheader("Community Messages")
+        # Display a random sample of messages to keep it fresh
+        if len(positivity_board_messages) > 0:
+            display_messages = random.sample(positivity_board_messages, k=min(len(positivity_board_messages), 5))
+            for msg in display_messages:
+                st.markdown(f"> *{msg}*")
+        else:
+            st.write("No messages yet. Be the first to share!")
 
-    with tab4:
-        # Campus Dashboard Tab remains the same
+
+    with tab6:
         st.header("📊 Aggregated Campus Well-being Dashboard")
         if full_df is not None:
             filt_col1, filt_col2 = st.columns(2)
